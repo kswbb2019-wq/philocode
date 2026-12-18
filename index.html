@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나의 철학 좌표</title>
+<meta name="claude:search" content="질문 20개에 5점 척도로 답하면 이성↔감정, 주체↔구조, 보편↔상대, 초월↔내재 네 축의 내 좌표를 계산해 34명의 철학자와 비교하는 철학 성향 테스트. 한 화면에 질문 하나씩 진행 막대와 함께 보여 주고, 결과로 축별 막대, 두 축을 골라 보는 산점도, 가장 가까운 철학자 3명과 가장 먼 1명의 카드를 보여 준다. 정치 성향 나침반이나 성격 유형 검사처럼 생긴 철학 좌표 퀴즈.">
+
+<script>
+/* ==========================================================================
+   철학자 데이터: 이 배열만 고치면 화면 전체에 반영됩니다
+   한 줄 = 이름 | 계보 | 생몰년 | 좌표 | 핵심 주장 | 키워드 | 대표 저서 | 영향 받은 철학자
+   좌표 = 이성↔감정, 주체↔구조, 보편↔상대, 초월↔내재 (각각 -10 ~ +10)
+          -10 쪽은 이성·주체·보편·초월, +10 쪽은 감정·구조·상대·내재
+   키워드와 영향 받은 철학자는 쉼표로 나누고, 영향 받은 철학자가 없으면 없음
+   영향 받은 철학자는 지금 화면에 쓰지 않지만 나중에 계보 화면을 만들 때 씁니다
+   ========================================================================== */
+const PHILOSOPHERS = [
+  "헤라클레이토스 | 고대 그리스 | 기원전 6~5세기 | -3, 3, 4, 8 | 만물은 흐르고 대립하는 것들의 투쟁이 세계를 이룬다 | 만물유전, 로고스, 대립물의 통일 | 단편 | 없음",
+  "파르메니데스 | 고대 그리스 | 기원전 6~5세기 | -10, 0, -10, -7 | 있는 것은 있고 없는 것은 없으며 변화와 운동은 착각이다 | 존재, 일자, 감각 불신 | 자연에 관하여 | 없음",
+  "플라톤 | 고대 그리스 | 기원전 427~347 | -9, -3, -10, -10 | 감각 세계는 그림자일 뿐이고 참된 실재는 이데아이다 | 이데아, 동굴의 비유, 상기설 | 국가 | 파르메니데스, 헤라클레이토스",
+  "아리스토텔레스 | 고대 그리스 | 기원전 384~322 | -6, 2, -6, 3 | 형상은 사물 안에 있으며 인간의 목적은 덕 있는 활동으로 얻는 행복이다 | 형상과 질료, 중용, 에우다이모니아 | 니코마코스 윤리학 | 플라톤",
+  "공자 | 동양 | 기원전 551~479 | 1, 4, -5, 5 | 인을 실천하고 예로 자신을 다스리며 관계마다 도리를 다하라 | 인, 예, 정명 | 논어 | 없음",
+  "맹자 | 동양 | 기원전 4세기 | 6, -3, -8, 2 | 사람의 본성은 선하며 누구나 선한 마음의 싹 네 가지를 지녔다 | 성선설, 사단, 측은지심 | 맹자 | 공자",
+  "노자 | 동양 | 기원전 6~4세기 추정 | 4, 2, 6, 0 | 이름 붙일 수 있는 도는 참된 도가 아니니 억지로 하지 말고 자연을 따르라 | 도, 무위자연, 유무상생 | 도덕경 | 없음",
+  "장자 | 동양 | 기원전 4~3세기 | 5, -2, 9, 5 | 옳고 그름은 관점에 따라 달라지니 분별에서 벗어나 자유롭게 노닐라 | 제물론, 소요유, 호접몽 | 장자 | 노자",
+  "붓다 | 동양 | 기원전 5세기 무렵 | 2, 5, 0, 2 | 모든 것은 조건에 따라 생기고 사라지며 고정된 자아는 없다 | 연기, 무아, 중도 | 숫타니파타 | 없음",
+  "아우구스티누스 | 중세 | 354~430 | 3, -6, -9, -10 | 진리는 내면에서 만나는 신에게 있고 인간은 신 안에서만 참된 안식을 얻는다 | 내면성, 은총, 신의 사랑 | 고백록 | 플라톤",
+  "데카르트 | 근대 | 1596~1650 | -10, -10, -9, -6 | 나는 생각한다 그러므로 나는 존재한다 | 방법적 회의, 코기토, 심신 이원론 | 성찰 | 없음",
+  "스피노자 | 근대 | 1632~1677 | -6, 6, -8, 10 | 신은 곧 자연이며 모든 일은 필연에 따라 일어난다 | 신 즉 자연, 코나투스, 필연성 | 에티카 | 데카르트",
+  "흄 | 근대 | 1711~1776 | 7, 2, 3, 8 | 이성은 정념의 노예이며 인과는 습관이 만든 믿음이다 | 경험론, 회의주의, 습관 | 인간 본성에 관한 논고 | 없음",
+  "루소 | 근대 | 1712~1778 | 6, 3, -6, 0 | 인간은 본래 선했지만 사회와 불평등이 인간을 타락시켰다 | 자연 상태, 일반의지, 사회계약 | 사회계약론 | 없음",
+  "칸트 | 근대 | 1724~1804 | -8, -6, -10, -3 | 우리는 물자체가 아니라 우리의 인식 형식을 거친 현상만 안다 | 현상과 물자체, 정언명령, 자율 | 순수이성비판 | 흄, 데카르트",
+  "헤겔 | 19세기 | 1770~1831 | -9, 5, -7, 5 | 정신은 변증법을 거쳐 역사 속에서 자기를 실현한다 | 변증법, 절대정신, 역사 | 정신현상학 | 칸트, 스피노자, 헤라클레이토스",
+  "쇼펜하우어 | 19세기 | 1788~1860 | 8, 3, -6, -5 | 세계의 본질은 맹목적 의지이고 삶은 고통이니 의지를 부정해야 벗어난다 | 의지, 표상, 염세주의 | 의지와 표상으로서의 세계 | 칸트, 플라톤, 붓다",
+  "키르케고르 | 19세기 | 1813~1855 | 7, -9, 2, -8 | 진리는 주체성이며 인간은 불안 속에서 스스로 선택하는 단독자이다 | 단독자, 불안, 신앙의 도약 | 죽음에 이르는 병 | 헤겔",
+  "마르크스 | 19세기 | 1818~1883 | -2, 9, -2, 9 | 사회적 존재가 의식을 규정하며 역사는 계급투쟁의 역사이다 | 유물론, 계급투쟁, 소외 | 자본 | 헤겔",
+  "니체 | 19세기 | 1844~1900 | 9, -4, 9, 10 | 신은 죽었으니 스스로 가치를 창조하고 삶을 긍정하라 | 힘에의 의지, 관점주의, 위버멘쉬 | 차라투스트라는 이렇게 말했다 | 쇼펜하우어, 헤라클레이토스",
+  "후설 | 현상학과 실존주의 | 1859~1938 | -5, -8, -8, 3 | 사태 자체로 돌아가 판단을 멈추고 의식에 드러나는 그대로를 기술하라 | 판단중지, 지향성, 본질 직관 | 데카르트적 성찰 | 데카르트, 칸트",
+  "하이데거 | 현상학과 실존주의 | 1889~1976 | 5, 3, 4, 4 | 인간은 세계 속에 던져진 존재이며 죽음을 마주할 때 본래의 자신으로 산다 | 세계-내-존재, 현존재, 죽음을 향한 존재 | 존재와 시간 | 후설, 키르케고르, 니체, 아리스토텔레스",
+  "사르트르 | 현상학과 실존주의 | 1905~1980 | 0, -10, 5, 9 | 실존은 본질에 앞서며 인간은 자유롭도록 선고받았다 | 실존, 자유, 책임 | 존재와 무 | 후설, 하이데거, 데카르트",
+  "메를로퐁티 | 현상학과 실존주의 | 1908~1961 | 8, -3, 4, 8 | 우리는 먼저 몸으로 세계를 지각하며 몸이 곧 세계 속에 있는 방식이다 | 몸 주체, 지각, 애매성 | 지각의 현상학 | 후설, 하이데거",
+  "비트겐슈타인 | 분석철학 | 1889~1951 | -1, 7, 7, 4 | 낱말의 의미는 그 쓰임에 있으며 많은 철학 문제는 언어를 잘못 써서 생긴다 | 언어게임, 삶의 형식, 의미는 쓰임 | 철학적 탐구 | 쇼펜하우어",
+  "소쉬르 | 구조주의 | 1857~1913 | -4, 9, 5, 4 | 언어의 의미는 사물이 아니라 기호들 사이의 차이에서 생긴다 | 기표와 기의, 랑그, 차이 | 일반언어학 강의 | 없음",
+  "레비스트로스 | 구조주의 | 1908~2009 | -6, 10, -2, 5 | 서로 다른 문화의 신화와 친족 제도 밑에는 보편적인 무의식 구조가 있다 | 구조, 신화, 야생의 사고 | 야생의 사고 | 소쉬르, 마르크스",
+  "라캉 | 구조주의 | 1901~1981 | 5, 8, 3, 2 | 무의식은 언어처럼 구조화되어 있으며 인간은 타자의 욕망을 욕망한다 | 무의식, 욕망, 상징계 | 에크리 | 소쉬르, 레비스트로스, 헤겔",
+  "바르트 | 포스트구조주의 | 1915~1980 | 5, 7, 7, 6 | 작품의 의미는 저자가 정하지 않으며 독자가 태어나려면 저자는 죽어야 한다 | 저자의 죽음, 신화, 텍스트 | 신화론 | 소쉬르, 사르트르",
+  "푸코 | 포스트구조주의 | 1926~1984 | 2, 10, 7, 9 | 진리와 주체는 권력과 지식이 얽힌 담론 속에서 만들어진다 | 권력, 담론, 규율 | 감시와 처벌 | 니체, 하이데거",
+  "데리다 | 포스트구조주의 | 1930~2004 | 4, 6, 10, 8 | 텍스트 바깥은 없으며 의미는 차이와 지연 속에서 끝없이 미뤄진다 | 해체, 차연, 로고스 중심주의 | 그라마톨로지에 대하여 | 후설, 하이데거, 소쉬르, 니체",
+  "들뢰즈 | 포스트구조주의 | 1925~1995 | 8, 5, 8, 10 | 세계는 고정된 동일성이 아니라 차이와 생성의 흐름이며 욕망은 무언가를 생산한다 | 차이, 생성, 리좀 | 차이와 반복 | 스피노자, 니체, 흄",
+  "리오타르 | 포스트모더니즘 | 1924~1998 | 6, 3, 10, 8 | 포스트모던이란 거대서사에 대한 불신이다 | 거대서사, 언어게임, 숭고 | 포스트모던의 조건 | 칸트, 마르크스, 비트겐슈타인",
+  "보드리야르 | 포스트모더니즘 | 1929~2007 | 0, 8, 9, 7 | 현대 사회에서는 원본 없는 복제인 시뮬라크르가 실재를 대신한다 | 시뮬라크르, 하이퍼리얼리티, 소비사회 | 시뮬라시옹 | 마르크스, 바르트",
+];
+
+/* ==========================================================================
+   질문: 보여 주는 순서대로 적습니다
+   axis 0 이성↔감정, 1 주체↔구조, 2 보편↔상대, 3 초월↔내재
+   reverse false 정문항: 그렇다고 할수록 +10 쪽(감정·구조·상대·내재)
+   reverse true  역문항: 그렇다고 할수록 -10 쪽(이성·주체·보편·초월)
+   답 1~5를 -2~+2로 바꾸고 역문항은 부호를 뒤집어 축마다 더합니다
+   ========================================================================== */
+const QUESTIONS = [
+  { axis: 0, reverse: false, text: "옳고 그름은 머리로 따져 보기 전에 마음이 먼저 알아차린다" },
+  { axis: 1, reverse: false, text: "내가 어떤 사람이 되는지는 내가 태어난 집안과 사회와 시대가 거의 다 정한다" },
+  { axis: 2, reverse: false, text: "무엇이 옳은지의 기준은 시대마다 달라서 어느 시대의 기준이 더 낫다고 말할 수 없다" },
+  { axis: 3, reverse: true,  text: "우리가 보는 세상은 겉모습일 뿐이고 그 너머에 더 참된 무언가가 있다" },
+  { axis: 0, reverse: true,  text: "감정에 휘둘리지 않고 차분하게 따져 볼 때 비로소 진실에 가까워진다" },
+  { axis: 1, reverse: false, text: "우리가 쓰는 말과 언어가 우리가 생각할 수 있는 것의 범위를 정한다" },
+  { axis: 2, reverse: true,  text: "문화가 달라도 사람이라면 누구나 지켜야 할 도덕 원칙이 있다" },
+  { axis: 3, reverse: false, text: "눈에 보이고 만질 수 있는 이 세계 말고 다른 참된 세계는 없다" },
+  { axis: 0, reverse: false, text: "직접 몸으로 겪어 보지 않은 일은 책으로 아무리 읽어도 제대로 안다고 하기 어렵다" },
+  { axis: 1, reverse: true,  text: "어떤 환경에서 자랐든 내 삶을 만드는 것은 결국 나의 선택이다" },
+  { axis: 2, reverse: false, text: "같은 사건이라도 누구의 자리에서 보느냐에 따라 진실이 달라진다" },
+  { axis: 3, reverse: false, text: "삶의 의미는 이 세상 너머가 아니라 지금 이 세상 안에서 찾아야 한다" },
+  { axis: 0, reverse: true,  text: "수학처럼 논리로 증명한 것이 가장 확실하게 믿을 수 있는 앎이다" },
+  { axis: 1, reverse: false, text: "내가 스스로 원한다고 믿는 것도 사실은 광고나 주변 사람들이 심어 준 욕망일 때가 많다" },
+  { axis: 2, reverse: true,  text: "사람들이 어떻게 생각하든 참인 것은 참이고 거짓인 것은 거짓이다" },
+  { axis: 3, reverse: true,  text: "이 세상을 넘어서는 영원하고 완전한 존재나 진리가 있다" },
+  { axis: 0, reverse: false, text: "논리적으로 따져서 내린 결론도 알고 보면 그렇게 믿고 싶은 마음이 먼저 정해 둔 경우가 많다" },
+  { axis: 1, reverse: true,  text: "어떤 일이 나에게 무슨 의미인지는 사회나 다른 사람이 아니라 내가 정한다" },
+  { axis: 2, reverse: false, text: "모든 사람이 따라야 하는 단 하나의 올바른 도덕은 없다" },
+  { axis: 3, reverse: false, text: "사람의 마음과 영혼도 결국은 뇌와 몸이 하는 일이다" },
+];
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<script defer id="chartjs" src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js"></script>
+
+<style>
+:root{
+  color-scheme:light;
+  --bg:#ffffff;--ink:#141414;--mute:#5c5c58;--on-ink:#ffffff;
+  --plane:#d8d8d4;--soft:#ececea;--line:#e0e0dc;--base:#9b9b96;
+  --you:#ffe600;--near:#257de0;--far:#f47230;--dot:#a3a39e;
+  --font:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:where(:not([data-theme=light])){
+    color-scheme:dark;
+    --bg:#1a1a19;--ink:#f0f0ec;--mute:#a8a8a2;--on-ink:#141414;
+    --plane:#2c2c2a;--soft:#262625;--line:#393936;--base:#64645f;
+    --near:#338ced;--far:#e76624;--dot:#7a7a74;
+  }
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#1a1a19;--ink:#f0f0ec;--mute:#a8a8a2;--on-ink:#141414;
+  --plane:#2c2c2a;--soft:#262625;--line:#393936;--base:#64645f;
+  --near:#338ced;--far:#e76624;--dot:#7a7a74;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--font);overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{line-height:1.2;font-weight:700;letter-spacing:-.01em}
+h1{font-size:clamp(36px,8.5vw,52px);line-height:1.1;letter-spacing:-.02em}
+h2{font-size:clamp(20px,4.8vw,24px)}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.small{font-size:14px;color:var(--mute)}
+
+.top{border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;min-height:52px;gap:12px}
+.brand{font-weight:700;font-size:15px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 26px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;font-weight:600;font-size:16px;cursor:pointer}
+.btn.primary{background:var(--ink);color:var(--on-ink)}
+.btn:disabled{opacity:.3;cursor:default}
+
+/* 시작 화면 */
+.intro{display:grid;gap:28px;padding-block:36px 56px;grid-template-areas:"a" "map" "b"}
+.intro-a{grid-area:a}.intro-b{grid-area:b}.intro-map{grid-area:map}
+@media (min-width:860px){
+  .intro{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"a map" "b map";column-gap:56px;padding-block:64px 80px;align-items:start}
+}
+.lede{font-size:17px;max-width:32em;margin:16px 0 24px}
+.start-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.error{margin-top:16px;padding:12px 14px;border:1.5px solid var(--far);border-radius:10px;font-size:14px;white-space:pre-line}
+.axes-list{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+.axes-list li{border-top:1px solid var(--line);padding-top:14px}
+.poles{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
+.poles i{flex:1;max-width:120px;height:2px;background:var(--base);position:relative}
+.poles i::before,.poles i::after{content:"";position:absolute;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--base)}
+.poles i::before{left:-2px}.poles i::after{right:-2px}
+.axes-list p:last-child{color:var(--mute);font-size:15px;margin-top:4px}
+.intro-map{background:var(--plane);border-radius:6px;padding:14px 14px 10px}
+.intro-map svg{display:block;width:100%;height:auto}
+.intro-map figcaption{font-size:13px;color:var(--mute);margin-top:6px}
+.map-ax{stroke:var(--base);stroke-width:1}
+.map-pt{fill:var(--ink);opacity:.72}
+.map-you{fill:var(--you);stroke:var(--ink);stroke-width:3}
+.map-t{font:600 13px var(--font);fill:var(--ink);paint-order:stroke;stroke:var(--plane);stroke-width:4px;stroke-linejoin:round}
+.map-pole{font:700 13px var(--font);fill:var(--mute)}
+
+/* 질문 화면 */
+.quiz{max-width:680px;margin:0 auto;padding:22px 20px 48px}
+.progress{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.bar{flex:1;height:8px;background:var(--soft);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ink);border-radius:99px;transition:width .3s}
+.qnum{margin:40px 0 10px;font-size:14px;font-weight:600;color:var(--mute)}
+.qtext{font-size:clamp(22px,5.6vw,30px);line-height:1.45;min-height:2.9em;margin-bottom:28px;outline:none}
+.choices{display:grid;gap:10px}
+.choice{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:0 18px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);text-align:left;font-size:17px;cursor:pointer;transition:border-color .15s,background .15s}
+.choice:hover{border-color:var(--ink)}
+.choice span{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--base)}
+.choice[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.choice[aria-pressed=true] span{background:var(--you);border-color:var(--you)}
+.qnav{display:flex;justify-content:space-between;gap:12px;margin-top:28px}
+.hint{margin-top:18px;text-align:center}
+
+/* 결과 화면 */
+.hero{background:var(--plane);padding:36px 0 34px}
+.hero h1{margin:4px 0 6px}
+.hero-sim{font-size:18px}
+.hero-sim b{font-size:30px;font-variant-numeric:tabular-nums}
+.hero .small{margin-top:10px;color:var(--ink);opacity:.75}
+.block{padding-top:44px}
+.block>h2{margin-bottom:4px}
+.block>.small{margin-bottom:8px}
+.split{display:grid;gap:44px}
+@media (min-width:920px){.split{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:56px}}
+
+.brow{padding:16px 0;border-bottom:1px solid var(--line)}
+.brow-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px}
+.brow-head span{font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}
+.brow-head span b{color:var(--ink);font-size:18px;margin-right:4px}
+.bline{display:grid;grid-template-columns:2.6em minmax(0,1fr) 2.6em;align-items:center;gap:10px;font-size:14px;font-weight:600;color:var(--mute)}
+.bline span:last-child{text-align:right}
+.track{position:relative;height:14px;border-radius:99px;background:var(--soft) linear-gradient(90deg,transparent calc(25% - .5px),var(--line) calc(25% - .5px) calc(25% + .5px),transparent calc(25% + .5px) calc(75% - .5px),var(--line) calc(75% - .5px) calc(75% + .5px),transparent calc(75% + .5px))}
+.track::after{content:"";position:absolute;left:50%;top:-5px;bottom:-5px;width:2px;margin-left:-1px;background:var(--base)}
+.track .fill{position:absolute;top:0;bottom:0;background:var(--ink);border-radius:99px}
+.mk{position:absolute;top:50%;z-index:1;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%}
+.mk.you{background:var(--you);border:3px solid var(--ink)}
+.mk.far{width:17px;height:17px;margin:-8.5px 0 0 -8.5px;border-radius:3px;background:var(--far);border:2px solid var(--bg);transform:rotate(45deg)}
+
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;margin:14px 0 10px}
+.controls label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+select{font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;cursor:pointer}
+.chart-box{position:relative;width:100%;max-width:600px}
+.chart-msg{padding:48px 16px;text-align:center;background:var(--soft);border-radius:10px;color:var(--mute)}
+.pick{min-height:1.6em;margin:10px 0 4px;font-weight:500}
+
+.cards{display:grid;gap:16px;margin-top:14px}
+@media (min-width:780px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.card{display:flex;flex-direction:column;gap:12px;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.card-top{display:flex;align-items:flex-start;gap:12px}
+.card-top>div:first-child{flex:1}
+.tag{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--mute)}
+.tag i{width:12px;height:12px;border-radius:50%;background:var(--near)}
+.tag i.far{border-radius:2px;background:var(--far);transform:rotate(45deg);width:11px;height:11px}
+.card h3{font-size:24px;margin-top:4px}
+.meta{font-size:14px;color:var(--mute);margin-top:2px}
+.sim{text-align:right;line-height:1.1;flex:none}
+.sim b{display:block;font-size:30px;font-variant-numeric:tabular-nums}
+.sim small{font-size:13px;color:var(--mute)}
+.claim{font-size:17px;line-height:1.6}
+.kw{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.kw li{font-size:13px;padding:4px 11px;border-radius:99px;background:var(--soft)}
+.book{font-size:14px;color:var(--mute);margin-top:auto}
+.book b{color:var(--ink);font-weight:600}
+
+.far-card{display:grid;gap:24px;margin-top:14px}
+@media (min-width:860px){.far-card{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}}
+.far-card>.card{height:100%}
+.split-note{font-size:17px;font-weight:600;line-height:1.5}
+.cmp-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 4px;font-size:13px;color:var(--mute)}
+.cmp-legend span{display:inline-flex;align-items:center;gap:6px}
+.cmp-legend i{width:13px;height:13px;border-radius:50%;background:var(--you);border:2.5px solid var(--ink)}
+.cmp-legend i.far{border-radius:2px;background:var(--far);border:0;transform:rotate(45deg);width:11px;height:11px}
+.cmp{display:grid;grid-template-columns:6.4em minmax(0,1fr);align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.cmp-name{font-size:14px;color:var(--mute);line-height:1.35}
+.cmp-name em{display:block;font-style:normal;font-size:13px;color:var(--ink)}
+.cmp.hot .cmp-name{color:var(--ink);font-weight:700}
+.cmp .track{height:10px}
+.cmp .gap{position:absolute;top:50%;height:4px;margin-top:-2px;background:var(--ink);opacity:.45}
+.cmp-val{font-size:13px;color:var(--mute);margin-top:6px;font-variant-numeric:tabular-nums}
+
+details{margin-top:44px;border-top:1px solid var(--line);padding-top:6px}
+summary{cursor:pointer;font-weight:600;padding:12px 0}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;font-weight:600;color:var(--mute)}
+td .small{font-size:13px}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.again{display:flex;justify-content:center;padding:44px 0 64px}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><span class="brand">나의 철학 좌표</span><span class="small" id="topNote"></span></div></header>
+
+<main>
+<!-- 시작 화면 -->
+<section id="intro">
+  <div class="wrap intro">
+    <div class="intro-a">
+      <h1>나의 철학 좌표</h1>
+      <p class="lede">질문 20개에 답하면 네 개의 축 위에 내 생각의 위치가 찍히고 <span class="nPhil">34</span>명의 철학자 가운데 누구와 가장 가깝고 누구와 가장 먼지 알려 줘요.</p>
+      <div class="start-row">
+        <button class="btn primary" id="start" type="button">시작하기</button>
+        <span class="small">20문항 · 5점 척도 · 약 4분</span>
+      </div>
+      <p class="error" id="dataError" hidden></p>
+    </div>
+    <figure class="intro-map">
+      <svg id="introMap" viewBox="0 0 320 320" role="img" aria-label="철학자들을 이성↔감정과 보편↔상대 두 축에 찍은 지도"></svg>
+      <figcaption><span class="nPhil">34</span>명의 철학자 · 가로 이성↔감정 · 세로 보편↔상대</figcaption>
+    </figure>
+    <ol class="axes-list intro-b" id="axesList"></ol>
+  </div>
+</section>
+
+<!-- 질문 화면 -->
+<section id="quiz" hidden>
+  <div class="quiz">
+    <div class="progress">
+      <div class="bar" id="progress" role="progressbar" aria-label="답한 문항" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0"><i id="barFill"></i></div>
+      <span id="count">1 / 20</span>
+    </div>
+    <p class="qnum" id="qnum">질문 1</p>
+    <h2 class="qtext" id="qtext" tabindex="-1"></h2>
+    <div class="choices" id="choices" role="group" aria-labelledby="qtext"></div>
+    <div class="qnav">
+      <button class="btn" id="prev" type="button">이전</button>
+      <button class="btn primary" id="next" type="button">다음</button>
+    </div>
+    <p class="small hint">답을 고르면 다음 질문으로 넘어가요 · 키보드 1~5로도 고를 수 있어요</p>
+  </div>
+</section>
+
+<!-- 결과 화면 -->
+<section id="result" hidden>
+  <div class="hero">
+    <div class="wrap">
+      <p class="small">나와 가장 가까운 철학자</p>
+      <h1 id="rName"></h1>
+      <p class="hero-sim">유사도 <b id="rSim"></b> <span class="small" id="rMeta"></span></p>
+      <p class="small" id="rCoord"></p>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="split">
+      <section class="block">
+        <h2>네 축의 내 점수</h2>
+        <p class="small">-10이면 왼쪽 끝, +10이면 오른쪽 끝이에요</p>
+        <div id="bars"></div>
+      </section>
+      <section class="block">
+        <h2>철학자 지도</h2>
+        <p class="small">두 축을 골라 보세요 · 점을 누르면 이름이 보여요</p>
+        <div class="controls">
+          <label for="xSel">가로축 <select id="xSel"></select></label>
+          <label for="ySel">세로축 <select id="ySel"></select></label>
+        </div>
+        <div class="chart-box">
+          <canvas id="scatter" role="img" aria-label="철학자들과 나를 두 축에 찍은 산점도"></canvas>
+          <p class="chart-msg" id="chartMsg" hidden></p>
+        </div>
+        <p class="pick" id="pick" aria-live="polite"></p>
+        <p class="small">가깝고 먼 철학자는 네 축 전체의 거리로 고른 것이라 두 축만 보면 다르게 보일 수 있어요</p>
+      </section>
+    </div>
+
+    <section class="block">
+      <h2>나와 가장 가까운 철학자 3명</h2>
+      <p class="small">유사도 = (1 - 거리 ÷ 40) × 100 · 40은 네 축에서 나올 수 있는 가장 먼 거리예요</p>
+      <div class="cards" id="nearCards"></div>
+    </section>
+
+    <section class="block">
+      <h2>나와 가장 먼 철학자</h2>
+      <div class="far-card" id="farCard"></div>
+    </section>
+
+    <details>
+      <summary><span class="nPhil">34</span>명 전체 순위 보기</summary>
+      <p class="small">좌표 순서는 이성↔감정, 주체↔구조, 보편↔상대, 초월↔내재</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>순위</th><th>철학자</th><th class="num">좌표</th><th class="num">유사도</th></tr></thead>
+          <tbody id="rankBody"></tbody>
+        </table>
+      </div>
+    </details>
+
+    <div class="again"><button class="btn primary" id="again" type="button">다시 하기</button></div>
+  </div>
+</section>
+</main>
+
+<script>
+{
+/* ---------- 기본 설정 ---------- */
+const AXES = [
+  { name: "이성↔감정", neg: "이성", pos: "감정", ask: "세계를 아는 길은 이성일까 아니면 감정·몸·의지·직관처럼 이성 바깥의 앎일까?" },
+  { name: "주체↔구조", neg: "주체", pos: "구조", ask: "나를 만들고 의미를 정하는 것은 나의 의식과 선택일까 아니면 언어·사회·역사 같은 구조일까?" },
+  { name: "보편↔상대", neg: "보편", pos: "상대", ask: "진리와 도덕은 누구에게나 같을까 아니면 관점과 시대마다 다를까?" },
+  { name: "초월↔내재", neg: "초월", pos: "내재", ask: "참된 세계는 눈에 보이는 세계 너머에 있을까 아니면 지금 이 세계뿐일까?" },
+];
+const SCALE = ["전혀 아니다", "아니다", "보통이다", "그렇다", "매우 그렇다"]; // 1~5 → -2~+2
+const MAX_DIST = 40; // √(4 × 20²): 네 축 모두 끝과 끝일 때
+const MAP_LABELS = ["플라톤", "공자", "니체", "비트겐슈타인"]; // 시작 화면 지도에 이름을 붙일 철학자
+const FONT = '"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif';
+
+/* ---------- 도우미 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const batchim = w => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 > 0; };
+const josa = (w, withB, withoutB) => w + (batchim(w) ? withB : withoutB);
+const fmt = v => { const r = Math.round(v * 10) / 10; return (r > 0 ? "+" : "") + r; };
+const pct = s => s.toFixed(1) + "%";
+const side = (i, v) => v < 0 ? AXES[i].neg + " 쪽" : v > 0 ? AXES[i].pos + " 쪽" : "가운데";
+const pos = v => (v + 10) * 5; // -10~+10 → 0~100%
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- 데이터 읽기 ---------- */
+function parsePhilosophers(lines) {
+  const list = [], errors = [];
+  lines.forEach((line, i) => {
+    const f = String(line).split("|").map(s => s.trim());
+    if (f.length !== 8) { errors.push(`${i + 1}번째 줄: 칸이 ${f.length}개예요 (| 로 나눈 칸 8개가 필요해요)`); return; }
+    const [name, lineage, years, coordText, claim, keywords, book, influences] = f;
+    const coords = coordText.split(",").map(s => Number(s.trim()));
+    if (coords.length !== 4 || coords.some(n => !Number.isFinite(n) || n < -10 || n > 10)) {
+      errors.push(`${i + 1}번째 줄 ${name}: 좌표는 -10~10 사이 숫자 4개여야 해요`); return;
+    }
+    list.push({
+      id: list.length, name, lineage, years, coords, claim, book,
+      keywords: keywords.split(",").map(s => s.trim()).filter(Boolean),
+      influences: influences === "없음" ? [] : influences.split(",").map(s => s.trim()).filter(Boolean),
+    });
+  });
+  const names = new Set(list.map(p => p.name));
+  if (names.size !== list.length) console.warn("철학자 이름이 겹치는 줄이 있어요");
+  list.forEach(p => p.influences.forEach(n => { if (!names.has(n)) console.warn(`${p.name}: 영향 받은 철학자 ${n}이(가) 목록에 없어요`); }));
+  return { list, errors };
+}
+const { list: DATA, errors: dataErrors } = parsePhilosophers(PHILOSOPHERS);
+AXES.forEach((a, i) => {
+  const qs = QUESTIONS.filter(q => q.axis === i);
+  if (qs.length !== 5) console.warn(`${a.name} 축 문항이 ${qs.length}개예요 (점수는 -10~+10으로 맞춰 계산해요)`);
+});
+
+/* ---------- 계산 ---------- */
+function computeScores(answers) {
+  const sum = AXES.map(() => 0), count = AXES.map(() => 0);
+  QUESTIONS.forEach((q, i) => {
+    let v = answers[i] - 3;          // 1~5 → -2~+2
+    if (q.reverse) v = -v;           // 역문항은 부호를 뒤집는다
+    sum[q.axis] += v; count[q.axis]++;
+  });
+  // 축마다 5문항이면 합계 그대로(-10~+10). 문항 수를 바꿔도 -10~+10 안에 들도록 맞춘다
+  return sum.map((s, a) => count[a] ? s * 10 / (count[a] * 2) : 0);
+}
+const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+const similarity = d => (1 - d / MAX_DIST) * 100;
+
+/* ---------- 상태 ---------- */
+const blank = () => ({ screen: "intro", idx: 0, answers: QUESTIONS.map(() => 0), view: { x: 0, y: 1 } });
+let state = blank(), result = null, chart = null, chartColors = null, timer = 0, chartFailed = false;
+
+function show(name) {
+  state.screen = name;
+  for (const s of ["intro", "quiz", "result"]) $(s).hidden = s !== name;
+  $("topNote").textContent = name === "result" ? "결과" : "";
+  scrollTo(0, 0);
+}
+function go(name) {
+  show(name);
+  if (name === "quiz") renderQuestion();
+  if (name === "result") renderResult();
+}
+
+/* ---------- 시작 화면 ---------- */
+document.querySelectorAll(".nPhil").forEach(el => { el.textContent = DATA.length; });
+$("axesList").innerHTML = AXES.map(a => `<li><p class="poles">${a.neg}<i></i>${a.pos}</p><p>${a.ask}</p></li>`).join("");
+if (dataErrors.length) { $("dataError").hidden = false; $("dataError").textContent = "철학자 데이터에서 읽지 못한 줄이 있어요\n" + dataErrors.join("\n"); }
+if (!DATA.length) $("start").disabled = true;
+
+(function drawIntroMap() {
+  const S = 320, m = 34, k = (S - 2 * m) / 20, xi = 0, yi = 2;
+  const X = v => m + (v + 10) * k, Y = v => S - m - (v + 10) * k;
+  const label = p => {
+    const x = X(p.coords[xi]), y = Y(p.coords[yi]);
+    if (y > S - 60) return `<text class="map-t" x="${x}" y="${y + 20}" text-anchor="middle">${esc(p.name)}</text>`; // 아래쪽 끝은 점 밑에
+    const right = x < S - 96;
+    return `<text class="map-t" x="${right ? x + 10 : x - 10}" y="${y + 4.5}" text-anchor="${right ? "start" : "end"}">${esc(p.name)}</text>`;
+  };
+  $("introMap").innerHTML =
+    `<line class="map-ax" x1="${m}" y1="${S / 2}" x2="${S - m}" y2="${S / 2}"/><line class="map-ax" x1="${S / 2}" y1="${m}" x2="${S / 2}" y2="${S - m}"/>` +
+    DATA.map(p => `<circle class="map-pt" cx="${X(p.coords[xi])}" cy="${Y(p.coords[yi])}" r="5.5"><title>${esc(p.name)}</title></circle>`).join("") +
+    DATA.filter(p => MAP_LABELS.includes(p.name)).map(label).join("") +
+    `<circle class="map-you" cx="${S / 2}" cy="${S / 2}" r="11"/><text class="map-t" x="${S / 2 + 18}" y="${S / 2 - 12}">나는 어디쯤?</text>` +
+    `<text class="map-pole" x="4" y="${S / 2 + 4.5}">${AXES[xi].neg}</text><text class="map-pole" x="${S - 4}" y="${S / 2 + 4.5}" text-anchor="end">${AXES[xi].pos}</text>` +
+    `<text class="map-pole" x="${S / 2}" y="16" text-anchor="middle">${AXES[yi].pos}</text><text class="map-pole" x="${S / 2}" y="${S - 6}" text-anchor="middle">${AXES[yi].neg}</text>`;
+})();
+
+/* ---------- 질문 화면 ---------- */
+function renderQuestion() {
+  const i = state.idx, n = QUESTIONS.length, done = state.answers.filter(Boolean).length;
+  $("count").textContent = `${i + 1} / ${n}`;
+  $("barFill").style.width = (done / n) * 100 + "%";
+  $("progress").setAttribute("aria-valuemax", n);
+  $("progress").setAttribute("aria-valuenow", done);
+  $("qnum").textContent = `질문 ${i + 1}`;
+  $("qtext").textContent = QUESTIONS[i].text;
+  $("choices").innerHTML = SCALE.map((label, k) =>
+    `<button class="choice" type="button" data-v="${k + 1}" aria-pressed="${state.answers[i] === k + 1}"><span></span>${label}</button>`).join("");
+  $("prev").disabled = i === 0;
+  $("next").disabled = !state.answers[i];
+  $("next").textContent = i === n - 1 ? "결과 보기" : "다음";
+}
+function choose(v) {
+  const at = state.idx;
+  state.answers[at] = v;
+  renderQuestion();
+  clearTimeout(timer);
+  timer = setTimeout(() => { if (state.screen === "quiz" && state.idx === at) next(); }, reduced ? 150 : 280);
+}
+function next() {
+  clearTimeout(timer);
+  if (!state.answers[state.idx]) return;
+  if (state.idx < QUESTIONS.length - 1) { state.idx++; renderQuestion(); $("qtext").focus({ preventScroll: true }); return; }
+  const missing = state.answers.findIndex(a => !a);
+  if (missing >= 0) { state.idx = missing; renderQuestion(); return; }
+  go("result");
+}
+function prev() {
+  clearTimeout(timer);
+  if (state.idx > 0) { state.idx--; renderQuestion(); $("qtext").focus({ preventScroll: true }); }
+}
+$("choices").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) choose(+b.dataset.v); });
+$("next").addEventListener("click", next);
+$("prev").addEventListener("click", prev);
+addEventListener("keydown", e => {
+  if (state.screen !== "quiz" || e.altKey || e.ctrlKey || e.metaKey || e.target.closest("select,input,textarea")) return;
+  if (e.key >= "1" && e.key <= "5") choose(+e.key);
+  else if (e.key === "ArrowRight") next();
+  else if (e.key === "ArrowLeft") prev();
+});
+$("start").addEventListener("click", () => go("quiz"));
+
+/* ---------- 결과 화면 ---------- */
+function renderResult() {
+  const me = computeScores(state.answers);
+  const ranked = DATA.map(p => { const d = distance(me, p.coords); return { ...p, d, sim: similarity(d) }; })
+                     .sort((a, b) => a.d - b.d);
+  const near = ranked.slice(0, 3), far = ranked[ranked.length - 1];
+  result = { me, ranked, near, far };
+
+  $("rName").textContent = near[0].name;
+  $("rSim").textContent = pct(near[0].sim);
+  $("rMeta").textContent = `· ${near[0].lineage} · ${near[0].years}`;
+  $("rCoord").textContent = "내 좌표 " + AXES.map((a, i) => `${a.name} ${fmt(me[i])}`).join(" · ");
+
+  $("bars").innerHTML = AXES.map((a, i) => {
+    const v = me[i], p = pos(v);
+    return `<div class="brow">
+      <div class="brow-head"><b>${a.name}</b><span><b>${fmt(v)}</b>${side(i, v)}</span></div>
+      <div class="bline"><span>${a.neg}</span>
+        <div class="track"><i class="fill" style="left:${Math.min(p, 50)}%;width:${Math.abs(p - 50)}%"></i><i class="mk you" style="left:${p}%"></i></div>
+        <span>${a.pos}</span></div>
+    </div>`;
+  }).join("");
+
+  $("nearCards").innerHTML = near.map((p, k) => card(p, `<span class="tag"><i></i>${k + 1}위</span>`)).join("");
+  $("farCard").innerHTML = card(far, `<span class="tag"><i class="far"></i>가장 먼 철학자</span>`) + farCompare(me, far);
+
+  $("rankBody").innerHTML = ranked.map((p, k) =>
+    `<tr><td>${k + 1}</td><td><b>${esc(p.name)}</b><br><span class="small">${esc(p.lineage)}</span></td><td class="num">${p.coords.map(fmt).join(" ")}</td><td class="num">${pct(p.sim)}</td></tr>`).join("");
+
+  $("pick").textContent = "";
+  fillSelects();
+  drawScatter();
+}
+function card(p, tag) {
+  return `<article class="card">
+    <div class="card-top">
+      <div>${tag}<h3>${esc(p.name)}</h3><p class="meta">${esc(p.lineage)} · ${esc(p.years)}</p></div>
+      <p class="sim"><b>${pct(p.sim)}</b><small>유사도</small></p>
+    </div>
+    <p class="claim">“${esc(p.claim)}”</p>
+    <ul class="kw">${p.keywords.map(k => `<li>${esc(k)}</li>`).join("")}</ul>
+    <p class="book">대표 저서 <b>『${esc(p.book)}』</b></p>
+  </article>`;
+}
+function farCompare(me, p) {
+  const diffs = AXES.map((_, i) => Math.abs(me[i] - p.coords[i]));
+  const max = Math.max(...diffs);
+  const top = AXES.map((_, i) => i).filter(i => Math.abs(diffs[i] - max) < 1e-9);
+  const names = top.map(i => AXES[i].name).join(", ");
+  const last = AXES[top[top.length - 1]].name;
+  const amount = Math.round(max * 10) / 10;
+  const rows = AXES.map((a, i) => {
+    const m = pos(me[i]), f = pos(p.coords[i]), hot = top.includes(i);
+    return `<div class="cmp${hot ? " hot" : ""}">
+      <p class="cmp-name">${a.name}${hot ? "<em>가장 크게 갈림</em>" : ""}</p>
+      <div><div class="track"><i class="gap" style="left:${Math.min(m, f)}%;width:${Math.abs(m - f)}%"></i><i class="mk far" style="left:${f}%"></i><i class="mk you" style="left:${m}%"></i></div>
+      <p class="cmp-val">나 ${fmt(me[i])} · ${esc(p.name)} ${fmt(p.coords[i])} · 차이 ${Math.round(diffs[i] * 10) / 10}</p></div>
+    </div>`;
+  }).join("");
+  return `<div>
+    <p class="split-note">${esc(josa(p.name, "과", "와"))} 가장 크게 갈리는 축은 ${names}${batchim(last) ? "이에요" : "예요"}</p>
+    <p class="small">${top.map(i => `나는 ${fmt(me[i])} ${side(i, me[i])}, ${esc(josa(p.name, "은", "는"))} ${fmt(p.coords[i])} ${side(i, p.coords[i])}`).join(" / ")} · ${amount}만큼 차이 나요</p>
+    <div class="cmp-legend"><span><i></i>나</span><span><i class="far"></i>${esc(p.name)}</span></div>
+    ${rows}
+  </div>`;
+}
+
+/* ---------- 산점도 (Chart.js) ---------- */
+function fillSelects() {
+  const opts = AXES.map((a, i) => `<option value="${i}">${a.name}</option>`).join("");
+  $("xSel").innerHTML = opts; $("ySel").innerHTML = opts;
+  $("xSel").value = state.view.x; $("ySel").value = state.view.y;
+}
+function onAxisChange(e) {
+  let x = +$("xSel").value, y = +$("ySel").value;
+  if (x === y) { if (e.target.id === "xSel") y = state.view.x; else x = state.view.y; } // 같은 축을 고르면 서로 바꾼다
+  state.view = { x, y };
+  $("xSel").value = x; $("ySel").value = y;
+  drawScatter();
+}
+$("xSel").addEventListener("change", onAxisChange);
+$("ySel").addEventListener("change", onAxisChange);
+
+const colors = () => ({ bg: css("--bg"), ink: css("--ink"), mute: css("--mute"), line: css("--line"), base: css("--base"),
+                        you: css("--you"), near: css("--near"), far: css("--far"), dot: css("--dot"), onInk: css("--on-ink") });
+const axisTitle = i => `← ${AXES[i].neg} · ${AXES[i].pos} →`;
+
+function datasets(c) {
+  const { me, ranked, near, far } = result, { x, y } = state.view;
+  const pt = p => ({ x: p.coords[x], y: p.coords[y], p });
+  const shown = new Set([...near, far].map(p => p.id));
+  const look = (fill, radius, extra = {}) => ({
+    backgroundColor: fill, pointBackgroundColor: fill, borderColor: c.bg, pointBorderColor: c.bg, pointBorderWidth: 1.5,
+    pointRadius: radius, pointHoverRadius: radius + 2, pointHitRadius: 8, ...extra,
+  });
+  return [
+    { label: "나", tag: "you", data: [{ x: me[x], y: me[y] }], ...look(c.you, 11, { borderColor: c.ink, pointBorderColor: c.ink, pointBorderWidth: 3, pointHitRadius: 4 }) },
+    { label: "가장 가까운 3명", tag: "near", data: near.map(pt), ...look(c.near, 7) },
+    { label: "가장 먼 1명", tag: "far", data: [pt(far)], ...look(c.far, 8, { pointStyle: "rectRot" }) },
+    { label: "다른 철학자", data: ranked.filter(p => !shown.has(p.id)).map(pt), ...look(c.dot, 5) },
+  ];
+}
+
+// 나, 가까운 3명, 가장 먼 1명 옆에 이름을 바로 적는다 (겹치면 다른 자리로 옮긴다)
+const nameLabels = {
+  id: "nameLabels",
+  afterDatasetsDraw(ch) {
+    const { ctx, chartArea: A } = ch, c = chartColors, placed = [];
+    ch.data.datasets.forEach((ds, di) => { // 강조한 점 자리도 피한다
+      if (ds.tag && ch.isDatasetVisible(di)) ch.getDatasetMeta(di).data.forEach(el => {
+        const r = ds.pointRadius + 2; placed.push({ x1: el.x - r, x2: el.x + r, y1: el.y - r, y2: el.y + r });
+      });
+    });
+    ctx.save();
+    ctx.textBaseline = "middle"; ctx.lineJoin = "round"; ctx.lineWidth = 4; ctx.strokeStyle = c.bg; ctx.fillStyle = c.ink;
+    ch.data.datasets.forEach((ds, di) => {
+      if (!ds.tag || !ch.isDatasetVisible(di)) return;
+      ch.getDatasetMeta(di).data.forEach((el, j) => {
+        const text = ds.data[j].p ? ds.data[j].p.name : "나";
+        ctx.font = `${ds.tag === "you" ? 700 : 600} 13px ${FONT}`;
+        const w = ctx.measureText(text).width, h = 16, r = ds.pointRadius + 5;
+        const spots = [[el.x + r, el.y], [el.x - r - w, el.y], [el.x - w / 2, el.y - r - 6], [el.x - w / 2, el.y + r + 6]];
+        const box = ([x, y]) => ({ x1: x, x2: x + w, y1: y - h / 2, y2: y + h / 2 });
+        const fits = b => b.x1 >= A.left - 4 && b.x2 <= A.right + 4 && b.y1 >= A.top - 4 && b.y2 <= A.bottom + 4 &&
+                          !placed.some(o => b.x1 < o.x2 && b.x2 > o.x1 && b.y1 < o.y2 && b.y2 > o.y1);
+        const spot = spots.find(s => fits(box(s))) || spots[0];
+        placed.push(box(spot));
+        ctx.strokeText(text, spot[0], spot[1]); ctx.fillText(text, spot[0], spot[1]);
+      });
+    });
+    ctx.restore();
+  },
+};
+
+function drawScatter() {
+  const msg = $("chartMsg"), cv = $("scatter");
+  if (!result) return;
+  if (!window.Chart) {
+    cv.hidden = true; msg.hidden = false;
+    msg.textContent = chartFailed ? "그래프 도구(Chart.js)를 불러오지 못했어요. 인터넷에 연결한 뒤 새로 고침해 주세요." : "그래프를 불러오는 중이에요…";
+    return;
+  }
+  cv.hidden = false; msg.hidden = true;
+  const { x, y } = state.view;
+  if (chart) {
+    const sets = datasets(chartColors);
+    chart.data.datasets.forEach((d, k) => { d.data = sets[k].data; });
+    chart.options.scales.x.title.text = axisTitle(x);
+    chart.options.scales.y.title.text = axisTitle(y);
+    chart.update();
+    return;
+  }
+  const c = chartColors = colors();
+  const scale = i => ({
+    type: "linear", min: -11, max: 11,
+    ticks: { stepSize: 5, includeBounds: false, color: c.mute, font: { size: 12 } },
+    grid: { color: t => t.tick && t.tick.value === 0 ? c.base : c.line, lineWidth: t => t.tick && t.tick.value === 0 ? 1.5 : 1 },
+    border: { display: false },
+    title: { display: true, text: axisTitle(i), color: c.ink, font: { size: 13, weight: "600" } },
+  });
+  Chart.defaults.font.family = FONT;
+  chart = new Chart(cv, {
+    type: "scatter",
+    data: { datasets: datasets(c) },
+    options: {
+      aspectRatio: 1, maintainAspectRatio: true, responsive: true,
+      animation: reduced ? false : { duration: 350 },
+      interaction: { mode: "point", intersect: true },
+      layout: { padding: 4 },
+      scales: { x: scale(x), y: scale(y) },
+      plugins: {
+        legend: { position: "bottom", labels: { usePointStyle: true, color: c.mute, padding: 14, font: { size: 13 } } },
+        tooltip: {
+          backgroundColor: c.ink, titleColor: c.onInk, bodyColor: c.onInk, padding: 10, bodyFont: { size: 14 }, usePointStyle: true,
+          callbacks: {
+            title: () => "",
+            label: t => `${t.raw.p ? t.raw.p.name : "나"} (${fmt(t.raw.x)}, ${fmt(t.raw.y)})`,
+          },
+        },
+      },
+      onClick(e, _active, ch) {
+        const hits = ch.getElementsAtEventForMode(e, "point", { intersect: true }, true);
+        if (!hits.length) return;
+        $("pick").textContent = hits.map(h => {
+          const raw = ch.data.datasets[h.datasetIndex].data[h.index];
+          return raw.p ? `${raw.p.name} · ${raw.p.lineage} · 유사도 ${pct(raw.p.sim)}` : `나 (${fmt(raw.x)}, ${fmt(raw.y)})`;
+        }).join("  /  ");
+      },
+    },
+    plugins: [nameLabels],
+  });
+}
+
+// 다크 모드로 바뀌면 그래프 색을 다시 칠한다
+function retheme() { if (chart) { chart.destroy(); chart = null; } if (state.screen === "result") drawScatter(); }
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme);
+new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+const lib = $("chartjs");
+lib.addEventListener("load", () => { if (state.screen === "result") drawScatter(); });
+lib.addEventListener("error", () => { chartFailed = true; if (state.screen === "result") drawScatter(); });
+
+$("again").addEventListener("click", () => {
+  clearTimeout(timer);
+  if (chart) { chart.destroy(); chart = null; }
+  const view = state.view;
+  state = blank(); state.view = view;
+  go("quiz");
+});
+
+/* ---------- 시작 ---------- */
+function boot(d) {
+  const ok = d && Array.isArray(d.answers) && d.answers.length === QUESTIONS.length &&
+             d.answers.every(a => Number.isInteger(a) && a >= 0 && a <= SCALE.length);
+  if (ok) {
+    const v = d.view || {}, good = [v.x, v.y].every(n => Number.isInteger(n) && n >= 0 && n < AXES.length) && v.x !== v.y;
+    state = { ...blank(), screen: d.screen, idx: d.idx, answers: d.answers, view: good ? { x: v.x, y: v.y } : { x: 0, y: 1 } };
+    state.idx = Math.min(Math.max(Number.isInteger(state.idx) ? state.idx : 0, 0), QUESTIONS.length - 1);
+    if (!["intro", "quiz", "result"].includes(state.screen)) state.screen = "intro";
+    if (state.screen === "result" && state.answers.some(a => !a)) state.screen = "quiz";
+  }
+  go(state.screen);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => state);
+if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+}
+</script>
+</body>
+</html>
